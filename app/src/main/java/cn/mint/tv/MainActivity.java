@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     RowsAdapter categoryAdapter, channelAdapter, drawerGroupAdapter, drawerChannelAdapter;
     TvPlayerView video;
     ExoPlayer player;
+    AudioBoost audioBoost;
+    AudioBoost audioBoost(){if(audioBoost==null)audioBoost=new AudioBoost(this);return audioBoost;}
     Runnable timeout;
     ConnectivityManager connectivity;
     ConnectivityManager.NetworkCallback networkCallback;
@@ -351,13 +353,14 @@ public class MainActivity extends Activity {
         player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener(){
             public void onVideoDecoderInitialized(EventTime t,String name,long at,long duration){videoDecoder=name;}
             public void onAudioDecoderInitialized(EventTime t,String name,long at,long duration){audioDecoder=name;}
+            @Override public void onAudioSessionIdChanged(EventTime t,int id){if(!stopped)audioBoost().attach(id);}
         });
-        video.setPlayer(player);player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);
+        video.setPlayer(player);player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);audioBoost().attach(player.getAudioSessionId());
         player.addListener(new Player.Listener(){
             public void onPlayerError(PlaybackException e){android.util.Log.w("MintTV","source="+sourceIndex+" "+e.getErrorCodeName());advance("线路不可用");}
             public void onRenderedFirstFrame(){rememberPlayback();rendered=true;cancelTimeout();setPlaybackState("正在播放 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());
                 android.util.Log.i("MintTV","FIRST_FRAME "+current.name+" source="+sourceIndex);}
-            public void onIsPlayingChanged(boolean playing){if(playing&&rendered){cancelTimeout();setPlaybackState("正在播放 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());}}
+            public void onIsPlayingChanged(boolean playing){if(playing)audioBoost().attach(player.getAudioSessionId());if(playing&&rendered){cancelTimeout();setPlaybackState("正在播放 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());}}
             public void onPlaybackStateChanged(int s){if(current==null||stopped)return;
                 if(s==Player.STATE_BUFFERING){setPlaybackState("正在连接 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());armTimeout();}
                 if(s==Player.STATE_ENDED)advance("直播已中断");}
@@ -465,7 +468,14 @@ public class MainActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==42){if(updater!=null)updater.permissionReturned();return;}if(request==21&&result==RESULT_OK&&data!=null){Uri uri=data.getData();io.execute(()->{try{String text=Store.read(getContentResolver().openInputStream(uri));Store.add(this,"本地列表 "+new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date()),"",text);Health.queueImported(this,Playlist.parse(text));handler.post(()->{reload();toast("文件导入成功");});}catch(Exception e){handler.post(()->toast("导入失败："+e.getMessage()));}});}}
  void manage(){JSONArray a=Store.imports(this);if(a.length()==0){toast("还没有导入的列表");return;}String[] names=new String[a.length()];for(int i=0;i<names.length;i++)names[i]=a.optJSONObject(i).optString("title")+(a.optJSONObject(i).optString("url").isEmpty()?" · 本地":" · 订阅")+(a.optJSONObject(i).optString("updateError").isEmpty()?"":"\n"+a.optJSONObject(i).optString("updateError"));new AlertDialog.Builder(this).setTitle("导入管理 · 选择后可移除").setItems(names,(d,i)->new AlertDialog.Builder(this).setTitle("移除 "+names[i]+"？").setPositiveButton("移除",(x,w)->{Store.remove(this,i);reload();}).setNegativeButton("取消",null).show()).setNegativeButton("返回",null).show();}
 
-    View settingsContent(String message){ScrollView scroll=new ScrollView(this);LinearLayout box=col();box.setPadding(dp(20),dp(4),dp(20),dp(6));TextView description=text(message,14,TEXT);box.addView(description,new LinearLayout.LayoutParams(-1,-2));LinearLayout links=row();for(TextView entry:new TextView[]{button("使用说明",()->new TvTools(this).help()),button("免责声明",()->new TvTools(this).disclaimer())}){LinearLayout.LayoutParams link=new LinearLayout.LayoutParams(0,dp(36),1);link.setMargins(dp(4),dp(8),dp(4),dp(4));links.addView(entry,link);}box.addView(links);scroll.addView(box);return scroll;}
+    View settingsContent(String message){ScrollView scroll=new ScrollView(this);LinearLayout box=col();box.setPadding(dp(20),dp(4),dp(20),dp(6));TextView description=text(message,14,TEXT);box.addView(description,new LinearLayout.LayoutParams(-1,-2));LinearLayout links=row();for(TextView entry:new TextView[]{button("音量增强",this::audioBoostDialog),button("使用说明",()->new TvTools(this).help()),button("免责声明",()->new TvTools(this).disclaimer())}){LinearLayout.LayoutParams link=new LinearLayout.LayoutParams(0,dp(36),1);link.setMargins(dp(4),dp(8),dp(4),dp(4));links.addView(entry,link);}box.addView(links);scroll.addView(box);return scroll;}
+    void audioBoostDialog(){
+        AudioBoost boost=audioBoost();if(player!=null)boost.attach(player.getAudioSessionId());
+        new AlertDialog.Builder(this).setTitle("音量增强 · 所有频道")
+            .setSingleChoiceItems(new String[]{"原始 · 不增强","适度增强 · +3dB（推荐）","明显增强 · +6dB"},boost.gain()==0?0:boost.gain()==600?2:1,(d,i)->{
+                boost.setGain(i==0?0:i==1?300:600);toast(boost.label()+" · "+boost.status());
+            }).setNegativeButton("返回",null).show();
+    }
     void settings(){
         long t=Store.prefs(this).getLong("baseTime",0);
         String date=t==0?"尚未下载频道列表":new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date(t));
@@ -542,11 +552,12 @@ public class MainActivity extends Activity {
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=TRIM_MEMORY_RUNNING_LOW)ProbeBudget.pause(60000);}
     @Override protected void onStop(){
         if(lanImport!=null){lanImport.close();lanImport=null;}handler.removeCallbacks(autoHideDrawer);if(drawerOpen)closeDrawer();stopped=true;heldChannel=null;heldFavorite=false;handler.removeCallbacks(favoriteHold);digits="";handler.removeCallbacks(tuneNumber);generation++;cancelTimeout();
+        if(audioBoost!=null)audioBoost.close();
         if(player!=null){video.setPlayer(null);player.release();player=null;}
         ProbeBudget.foreground(false);if(ready)io.execute(()->Health.queueUncertain(this));super.onStop();
     }
     @Override protected void onDestroy(){
         if(networkCallback!=null)try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}
-        if(updater!=null)updater.close();if(logos!=null)logos.close();if(lanImport!=null)lanImport.close();handler.removeCallbacksAndMessages(null);super.onDestroy();
+        if(audioBoost!=null)audioBoost.close();if(updater!=null)updater.close();if(logos!=null)logos.close();if(lanImport!=null)lanImport.close();handler.removeCallbacksAndMessages(null);super.onDestroy();
     }
 }

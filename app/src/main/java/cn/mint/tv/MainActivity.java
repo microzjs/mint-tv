@@ -134,12 +134,12 @@ public class MainActivity extends Activity {
     TextView searchButton,importButton,settingsButton,sourceButton,favoriteButton,aspectButton;
     void build(){
         root=new FrameLayout(this);root.setBackgroundColor(BG);setContentView(root);
-        home=col();home.setPadding(dp(24),dp(16),dp(24),dp(10));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        home=col();home.setPadding(dp(20),dp(16),dp(20),dp(6));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);add(header,logo,42,42);
         TextView brand=text("薄荷电视",23,TEXT);brand.setTypeface(null,Typeface.BOLD);add(header,brand,116,46);
         add(header,text("v"+AppUpdate.version(this),12,MUTED),58,46);
-        networkLabel=text("",12,GREEN);networkLabel.setFocusable(true);networkLabel.setClickable(true);networkLabel.setOnClickListener(v->networkStatus());header.addView(networkLabel,new LinearLayout.LayoutParams(0,dp(46),1));
+        networkLabel=text("",12,GREEN);networkLabel.setGravity(Gravity.CENTER);networkLabel.setPadding(dp(8),0,dp(8),0);networkLabel.setMaxLines(2);networkLabel.setFocusable(true);networkLabel.setClickable(true);networkLabel.setOnClickListener(v->networkStatus());header.addView(networkLabel,new LinearLayout.LayoutParams(dp(246),dp(46)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         clock=text("",14,MUTED);add(header,clock,52,42);
         searchButton=button("搜索",this::searchDialog);add(header,searchButton,66,40);
         importButton=button("导入",this::importDialog);add(header,importButton,66,40);
@@ -151,9 +151,9 @@ public class MainActivity extends Activity {
         rail.addView(categoryList,new LinearLayout.LayoutParams(-1,0,1));body.addView(rail,new LinearLayout.LayoutParams(dp(108),-1));
         LinearLayout stations=col();stations.setPadding(dp(10),0,dp(10),0);add(stations,text("选择频道 · 确定直接观看",12,MUTED),-1,28);
         channelList=list();channelAdapter=new RowsAdapter();channelList.setAdapter(channelAdapter);
-        stations.addView(channelList,new LinearLayout.LayoutParams(-1,0,1));body.addView(stations,new LinearLayout.LayoutParams(dp(174),-1));
+        stations.addView(channelList,new LinearLayout.LayoutParams(-1,0,1));body.addView(stations,new LinearLayout.LayoutParams(dp(164),-1));
         LinearLayout preview=col();preview.setPadding(dp(10),0,0,0);body.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
-        videoBox=new PreviewFrame(this);videoBox.setBackground(shape(PANEL,0xff263940));
+        videoBox=new PreviewFrame(this);videoBox.setBackground(shape(PANEL,0xff263940));videoBox.setFocusable(true);videoBox.setClickable(true);videoBox.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);videoBox.setContentDescription("播放画面，确定进入全屏");videoBox.setOnClickListener(v->{if(!fullscreen&&current!=null)setFullscreen(true);});videoBox.setOnFocusChangeListener((v,focused)->updatePreviewFocus());
         preview.addView(videoBox,new LinearLayout.LayoutParams(-1,0,1));
         video=new TvPlayerView(this);applyAspect();video.setUseController(false);video.setFocusable(false);videoBox.addView(video,new FrameLayout.LayoutParams(-1,-1));
         TextView placeholder=text("▶\n选择频道，按确定开始观看",17,MUTED);placeholder.setGravity(Gravity.CENTER);placeholder.setTag("placeholder");
@@ -162,7 +162,6 @@ public class MainActivity extends Activity {
         LinearLayout words=col();title=text("把电视，变简单。",18,TEXT);title.setTypeface(null,Typeface.BOLD);title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);add(words,title,-1,24);
         state=text("请选择频道，按确定观看",11,MUTED);state.setSingleLine(true);state.setEllipsize(TextUtils.TruncateAt.END);add(words,state,-1,20);details.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout controls=row();controls.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);sourceButton=button("线路",this::sources);favoriteButton=button("收藏",this::toggleFavorite);aspectButton=button("画面",this::aspectDialog);add(controls,sourceButton,54,30);add(controls,favoriteButton,54,30);add(controls,aspectButton,54,30);details.addView(controls,new LinearLayout.LayoutParams(-2,-2));preview.addView(details);
-        add(home,text("左右切换分类 / 频道   ·   确定直接观看   ·   播放中确定打开选台   ·   选台列表长按确定收藏 / 取消",11,MUTED),-1,24);
         hud=text("",15,TEXT);hud.setPadding(dp(18),dp(12),dp(18),dp(12));hud.setBackground(shape(0xe6152229,0xff285746));
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(28),dp(24),dp(28),0);
         root.addView(hud,hp);hud.setVisibility(View.GONE);
@@ -185,17 +184,29 @@ public class MainActivity extends Activity {
         channelList.setOnItemClickListener((p,v,pos,id)->{if(pos<visible.size()){play(visible.get(pos));setFullscreen(true);}else recovery();});
         channelList.setOnItemLongClickListener((p,v,pos,id)->{if(pos<visible.size()){play(visible.get(pos));sources();}return true;});
     }
+    void updatePreviewFocus(){
+        GradientDrawable outline=shape(0x00000000,GREEN);outline.setStroke(dp(3),GREEN);
+        videoBox.setForeground(!fullscreen&&videoBox.hasFocus()?outline:null);
+    }
+    void focusPlayingChannel(){
+        if(current!=null){
+            boolean found=false;for(Playlist.Channel c:visible)if(Playlist.key(c.name).equals(Playlist.key(current.name))){found=true;break;}
+            if(!found){category="全部频道";query="";reloadViews();}
+            focusChannel(current);
+        }else channelList.requestFocus();
+    }
     void wireHomeFocus(){
         networkLabel.setBackground(background(PANEL));
         categoryList.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_RIGHT){channelList.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP&&categoryList.getSelectedItemPosition()<=0){networkLabel.requestFocus();return true;}return false;});
-        channelList.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_LEFT){categoryList.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_RIGHT){sourceButton.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP&&channelList.getSelectedItemPosition()<=0){searchButton.requestFocus();return true;}return false;});
-        focusKeys(sourceButton,channelList,favoriteButton,settingsButton,channelList);
-        focusKeys(favoriteButton,sourceButton,aspectButton,settingsButton,channelList);
-        focusKeys(aspectButton,favoriteButton,null,settingsButton,channelList);
-        focusKeys(networkLabel,null,searchButton,null,categoryList);
-        focusKeys(searchButton,networkLabel,importButton,null,channelList);
-        focusKeys(importButton,searchButton,settingsButton,null,sourceButton);
-        focusKeys(settingsButton,importButton,null,null,aspectButton);
+        channelList.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_LEFT){categoryList.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_RIGHT){videoBox.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP&&channelList.getSelectedItemPosition()<=0){networkLabel.requestFocus();return true;}return false;});
+        focusKeys(sourceButton,channelList,favoriteButton,videoBox,null);
+        focusKeys(favoriteButton,sourceButton,aspectButton,videoBox,null);
+        focusKeys(aspectButton,favoriteButton,null,videoBox,null);
+        networkLabel.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_DOWN){focusPlayingChannel();return true;}if(k==KeyEvent.KEYCODE_DPAD_RIGHT){searchButton.requestFocus();return true;}return k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_LEFT;});
+        focusKeys(searchButton,networkLabel,importButton,null,videoBox);
+        focusKeys(importButton,searchButton,settingsButton,null,videoBox);
+        focusKeys(settingsButton,importButton,null,null,videoBox);
+        videoBox.setOnKeyListener((v,k,e)->{if(fullscreen||e.getAction()!=KeyEvent.ACTION_DOWN)return false;if(k==KeyEvent.KEYCODE_DPAD_LEFT){focusPlayingChannel();return true;}if(k==KeyEvent.KEYCODE_DPAD_UP){searchButton.requestFocus();return true;}if(k==KeyEvent.KEYCODE_DPAD_DOWN){sourceButton.requestFocus();return true;}return k==KeyEvent.KEYCODE_DPAD_RIGHT;});
     }
     void focusKeys(View view,View left,View right,View up,View down){view.setOnKeyListener((v,k,e)->{if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;View next=k==KeyEvent.KEYCODE_DPAD_LEFT?left:k==KeyEvent.KEYCODE_DPAD_RIGHT?right:k==KeyEvent.KEYCODE_DPAD_UP?up:k==KeyEvent.KEYCODE_DPAD_DOWN?down:null;if(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){if(next!=null)next.requestFocus();return true;}return false;});}
     void reloadViews(){
@@ -298,10 +309,10 @@ public class MainActivity extends Activity {
         if(yes){
             previewParent=(ViewGroup)videoBox.getParent();previewIndex=previewParent.indexOfChild(videoBox);previewParams=videoBox.getLayoutParams();
             previewParent.removeView(videoBox);home.setVisibility(View.GONE);
-            root.addView(videoBox,0,new FrameLayout.LayoutParams(-1,-1));videoBox.setFocusable(true);videoBox.requestFocus();showHud();
+            root.addView(videoBox,0,new FrameLayout.LayoutParams(-1,-1));videoBox.setFocusable(true);videoBox.requestFocus();updatePreviewFocus();showHud();
         }else{
             root.removeView(videoBox);previewParent.addView(videoBox,previewIndex,previewParams);
-            home.setVisibility(View.VISIBLE);videoBox.setFocusable(false);hud.setVisibility(View.GONE);reloadViews();if(current!=null)focusChannel(current);
+            home.setVisibility(View.VISIBLE);videoBox.setFocusable(true);updatePreviewFocus();hud.setVisibility(View.GONE);reloadViews();if(current!=null)focusChannel(current);
         }
     }
     void showHud(){
@@ -310,7 +321,7 @@ public class MainActivity extends Activity {
         hud.setVisibility(View.VISIBLE);hud.bringToFront();handler.removeCallbacks(hideHud);handler.postDelayed(hideHud,4000);
     }
     void showDiagnostics(){
-        if(statsPanel==null){statsPanel=col();statsPanel.setPadding(dp(10),dp(6),dp(10),dp(6));statsPanel.setBackground(shape(0xe5101c22,0xff345047));diagnostics=text("",12,TEXT);statsPanel.addView(diagnostics,new LinearLayout.LayoutParams(-1,-2));rateGraph=new RateGraph(this);statsPanel.addView(rateGraph,new LinearLayout.LayoutParams(-1,dp(70)));statsToggle=button("详细信息",()->{statsDetailed=!statsDetailed;updateDiagnostics();resetDrawerTimeout();});statsToggle.setPadding(dp(6),0,dp(6),0);statsToggle.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_LEFT){drawerChannels.requestFocus();return true;}return false;});statsPanel.addView(statsToggle,new LinearLayout.LayoutParams(-1,dp(28)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(Math.min(220,getResources().getConfiguration().screenWidthDp/2-30)),-2,Gravity.TOP|Gravity.RIGHT);p.setMargins(0,dp(16),dp(16),0);root.addView(statsPanel,p);}
+        if(statsPanel==null){statsPanel=col();statsPanel.setPadding(dp(10),dp(6),dp(10),dp(6));statsPanel.setBackground(shape(0xe5101c22,0xff345047));diagnostics=text("",12,TEXT);statsPanel.addView(diagnostics,new LinearLayout.LayoutParams(-1,-2));rateGraph=new RateGraph(this);statsPanel.addView(rateGraph,new LinearLayout.LayoutParams(-1,dp(70)));statsToggle=button("详细信息",()->{statsDetailed=!statsDetailed;updateDiagnostics();resetDrawerTimeout();});statsToggle.setPadding(dp(6),0,dp(6),0);statsToggle.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_LEFT){drawerChannels.requestFocus();return true;}return false;});statsPanel.addView(statsToggle,new LinearLayout.LayoutParams(-1,dp(28)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(Math.min(196,getResources().getConfiguration().screenWidthDp/2-30)),-2,Gravity.TOP|Gravity.RIGHT);p.setMargins(0,dp(16),dp(16),0);root.addView(statsPanel,p);}
         statsDetailed=false;statsPanel.setVisibility(View.VISIBLE);statsPanel.bringToFront();updateDiagnostics();
     }
     String fmt(Format f){return f==null?"等待轨道信息":(f.sampleMimeType==null?"未知":f.sampleMimeType)+(f.codecs==null?"":" / "+f.codecs);}
@@ -319,7 +330,7 @@ public class MainActivity extends Activity {
         double rate=(bytes-telemetryBytes)*8.0/Math.max(1,now-telemetryTime)/1000.0;telemetryBytes=bytes;telemetryTime=now;if(rateGraph!=null)rateGraph.add(rate);
         Format v=player==null?null:player.getVideoFormat(),a=player==null?null:player.getAudioFormat();
         String channels=a==null||a.channelCount<0?"声道未知":a.channelCount==1?"单声道":a.channelCount==2?"立体声 2.0":a.channelCount+" 声道";
-        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsPanel.getLayoutParams();int desired=dp(Math.min(statsDetailed?320:220,getResources().getConfiguration().screenWidthDp/2-30));if(statsSize.width!=desired){statsSize.width=desired;statsPanel.setLayoutParams(statsSize);}
+        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsPanel.getLayoutParams();int desired=dp(Math.min(statsDetailed?260:196,getResources().getConfiguration().screenWidthDp/2-30));if(statsSize.width!=desired){statsSize.width=desired;statsPanel.setLayoutParams(statsSize);}
         rateGraph.setVisibility(statsDetailed?View.VISIBLE:View.GONE);statsToggle.setText(statsDetailed?"收起详细信息":"详细信息");
         if(!statsDetailed){diagnostics.setText((v!=null?v.width+" × "+v.height:"分辨率待获取")+String.format(Locale.CHINA,"\n实时流码率 %.2f Mbps",rate));return;}
         diagnostics.setText(String.format(Locale.CHINA,"实时流码率（下载） %.2f Mbps\n",rate)
@@ -432,7 +443,7 @@ public class MainActivity extends Activity {
                 if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){consumeSelectUp=true;openDrawer(false);return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_LEFT){openDrawer(true);return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_RIGHT){sources();return true;}
-                if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){channelStep(k==KeyEvent.KEYCODE_DPAD_UP?-1:1);return true;}
+                if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){channelStep(k==KeyEvent.KEYCODE_DPAD_UP?1:-1);return true;}
             }
         }return super.dispatchKeyEvent(e);
     }

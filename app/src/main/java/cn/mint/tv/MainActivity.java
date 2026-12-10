@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         io.execute(()->{
             try{LocalState.open(this);Epg.defaults(this);if(!Store.prefs(this).getBoolean("aspectCorrections164",false))Store.prefs(this).edit().putString("channelAspects",ChannelAspect.defaults(Store.prefs(this).getString("channelAspects","{}")).toString()).putBoolean("aspectCorrections164",true).apply();java.util.List<Playlist.Channel> loaded=Store.channels(this);
                 handler.post(()->{if(isDestroyed())return;channels.addAll(loaded);favorites=new HashSet<>(Store.prefs(this).getStringSet("favorites",new HashSet<>()));
-                    ready=true;logos=new ChannelLogo(this);assignNumbers();Store.schedule(this);
+                    ready=true;category=Store.prefs(this).getString("lastChannelCategory","全部频道");logos=new ChannelLogo(this);assignNumbers();Store.schedule(this);
                     build();handler.post(clockTick);handler.post(telemetryTick);registerNetwork();refresh(false,true);
                     String last=Store.prefs(this).getString("last","");
                     for(Playlist.Channel c:channels)if(c.name.equals(last)&&!Health.hidden(this,c)){
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
     TextView searchButton,importButton,settingsButton,sourceButton,favoriteButton,aspectButton;
     void build(){
         root=new FrameLayout(this);root.setBackgroundColor(BG);setContentView(root);
-        home=col();home.setPadding(dp(20),dp(16),dp(20),dp(6));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        home=col();home.setPadding(dp(18),dp(16),dp(18),dp(6));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);add(header,logo,42,42);
         TextView brand=text("薄荷电视",23,TEXT);brand.setTypeface(null,Typeface.BOLD);add(header,brand,116,46);
@@ -148,20 +148,20 @@ public class MainActivity extends Activity {
         bodyParams.topMargin=dp(12);home.addView(body,bodyParams);
         LinearLayout rail=col();add(rail,text("频道分类",12,MUTED),-1,28);
         categoryList=list();categoryAdapter=new RowsAdapter();categoryList.setAdapter(categoryAdapter);
-        rail.addView(categoryList,new LinearLayout.LayoutParams(-1,0,1));body.addView(rail,new LinearLayout.LayoutParams(dp(108),-1));
+        rail.addView(categoryList,new LinearLayout.LayoutParams(-1,0,1));body.addView(rail,new LinearLayout.LayoutParams(dp(104),-1));
         LinearLayout stations=col();stations.setPadding(dp(10),0,dp(10),0);add(stations,text("选择频道 · 确定直接观看",12,MUTED),-1,28);
         channelList=list();channelAdapter=new RowsAdapter();channelList.setAdapter(channelAdapter);
-        stations.addView(channelList,new LinearLayout.LayoutParams(-1,0,1));body.addView(stations,new LinearLayout.LayoutParams(dp(164),-1));
-        LinearLayout preview=col();preview.setPadding(dp(10),0,0,0);body.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
+        stations.addView(channelList,new LinearLayout.LayoutParams(-1,0,1));body.addView(stations,new LinearLayout.LayoutParams(dp(158),-1));
+        FrameLayout preview=new FrameLayout(this);preview.setPadding(dp(10),0,0,0);body.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
         videoBox=new PreviewFrame(this);videoBox.setBackground(shape(PANEL,0xff263940));videoBox.setFocusable(true);videoBox.setClickable(true);videoBox.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);videoBox.setContentDescription("播放画面，确定进入全屏");videoBox.setOnClickListener(v->{if(!fullscreen&&current!=null)setFullscreen(true);});videoBox.setOnFocusChangeListener((v,focused)->updatePreviewFocus());
-        preview.addView(videoBox,new LinearLayout.LayoutParams(-1,0,1));
+        FrameLayout.LayoutParams videoParams=new FrameLayout.LayoutParams(-1,-1);videoParams.bottomMargin=dp(46);videoParams.topMargin=dp(12);preview.addView(videoBox,videoParams);
         video=new TvPlayerView(this);applyAspect();video.setUseController(false);video.setFocusable(false);videoBox.addView(video,new FrameLayout.LayoutParams(-1,-1));
         TextView placeholder=text("▶\n选择频道，按确定开始观看",17,MUTED);placeholder.setGravity(Gravity.CENTER);placeholder.setTag("placeholder");
         videoBox.addView(placeholder,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout details=row();details.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout words=col();title=text("把电视，变简单。",18,TEXT);title.setTypeface(null,Typeface.BOLD);title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);add(words,title,-1,24);
-        state=text("请选择频道，按确定观看",11,MUTED);state.setSingleLine(true);state.setEllipsize(TextUtils.TruncateAt.END);add(words,state,-1,20);details.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout controls=row();controls.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);sourceButton=button("线路",this::sources);favoriteButton=button("收藏",this::toggleFavorite);aspectButton=button("画面",this::aspectDialog);add(controls,sourceButton,54,30);add(controls,favoriteButton,54,30);add(controls,aspectButton,54,30);details.addView(controls,new LinearLayout.LayoutParams(-2,-2));preview.addView(details);
+        title=text("薄荷电视",18,TEXT);title.setTypeface(null,Typeface.BOLD);title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);title.setMaxWidth(dp(110));add(details,title,-2,32);
+        state=text("正在播放：未选择频道",14,MUTED);state.setSingleLine(true);state.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams programmeParams=new LinearLayout.LayoutParams(0,dp(32),1);programmeParams.setMargins(dp(10),dp(4),dp(8),dp(4));details.addView(state,programmeParams);
+        LinearLayout controls=row();controls.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);sourceButton=button("线路",this::sources);favoriteButton=button("收藏",this::toggleFavorite);aspectButton=button("画面",this::aspectDialog);add(controls,sourceButton,54,30);add(controls,favoriteButton,54,30);add(controls,aspectButton,54,30);details.addView(controls,new LinearLayout.LayoutParams(-2,-2));FrameLayout.LayoutParams detailsParams=new FrameLayout.LayoutParams(-1,dp(42),Gravity.BOTTOM);detailsParams.bottomMargin=dp(12);preview.addView(details,detailsParams);
         hud=text("",15,TEXT);hud.setPadding(dp(18),dp(12),dp(18),dp(12));hud.setBackground(shape(0xe6152229,0xff285746));
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(28),dp(24),dp(28),0);
         root.addView(hud,hp);hud.setVisibility(View.GONE);
@@ -223,6 +223,7 @@ public class MainActivity extends Activity {
         String selected=categories.get(pos);
         if(inDrawer){if(selected.equals(drawerCategory))return;drawerCategory=selected;}
         else{if(selected.equals(category))return;category=selected;}
+        Store.prefs(this).edit().putString("lastChannelCategory",selected).apply();
         renderChannels(inDrawer);
     }
     List<Playlist.Channel> filtered(String group,boolean applySearch){
@@ -264,8 +265,8 @@ public class MainActivity extends Activity {
     void openDrawer(boolean focusGroups){
         if(!fullscreen||current==null)return;
         if(drawerOpen){if(focusGroups)drawerGroups.requestFocus();return;}
-        drawerOpen=true;telemetryTime=android.os.SystemClock.elapsedRealtime();telemetryBytes=mediaBytes.get();showDiagnostics();hud.setVisibility(View.GONE);drawerCategory=category;
-        if(current!=null&&!query.isEmpty())drawerCategory="全部频道";
+        drawerOpen=true;telemetryTime=android.os.SystemClock.elapsedRealtime();telemetryBytes=mediaBytes.get();showDiagnostics();hud.setVisibility(View.GONE);drawerCategory=Store.prefs(this).getString("lastChannelCategory",category);
+        if(!categories.contains(drawerCategory))drawerCategory="全部频道";
         drawer=new FrameLayout(this);drawer.setBackground(shape(0xe6101c22,0x905c8274));
         int width=Math.min(260,Math.max(240,(int)(getResources().getConfiguration().screenWidthDp*0.28f)));
         FrameLayout.LayoutParams panel=new FrameLayout.LayoutParams(dp(width),-1,Gravity.LEFT);
@@ -420,7 +421,7 @@ public class MainActivity extends Activity {
     void aspectDialog(){if(current==null){toast("请先选择频道");return;}new AlertDialog.Builder(this).setTitle(current.name+" · 画面比例").setSingleChoiceItems(new String[]{"自动 · 按信号比例","强制 16:9 · 修正画面被压窄","强制 4:3 · 保持经典画幅","等比放大填满 · 裁切边缘","拉伸铺满 · 随屏幕比例"},ChannelAspect.mode(Store.prefs(this).getString("channelAspects","{}"),current.name),(d,i)->{try{JSONObject modes=new JSONObject(Store.prefs(this).getString("channelAspects","{}"));modes.put(Playlist.key(current.name),i);Store.prefs(this).edit().putString("channelAspects",modes.toString()).apply();applyAspect();}catch(Exception ignored){}d.dismiss();}).setNegativeButton("返回",null).show();}
     void updateEpg(){updateDrawerInfo();updatePlaybackSummary();}
     void setPlaybackState(String value){playbackStatus=value;updatePlaybackSummary();}
-    void updatePlaybackSummary(){if(state==null)return;String programme=current==null||Store.prefs(this).getString("epgUrl","").isEmpty()?"":Epg.summary(this,current.name).split("\\n",2)[0];state.setText((current==null?"":current.group+" · ")+playbackStatus+(programme.isEmpty()?"":"  |  "+programme));}
+    void updatePlaybackSummary(){if(state==null)return;String programme=current==null?"未选择频道":Store.prefs(this).getString("epgUrl","").isEmpty()?"节目单已关闭":Epg.summary(this,current.name).split("\\n",2)[0];if(programme.startsWith("正在播："))programme=programme.substring(4);state.setText("正在播放："+programme);}
 
     void finishNumber(){if(digits.isEmpty())return;if(!hasWindowFocus()){digits="";hideHud.run();return;}int n=Integer.parseInt(digits);digits="";for(Playlist.Channel c:channels)if(numbers.optInt(Playlist.key(c.name))==n){if(Health.hidden(this,c)){toast("该频道已隐藏，请在设置中重检");hideHud.run();return;}closeDrawer();play(c);setFullscreen(true);return;}hideHud.run();toast("没有该编号的频道");}
     @Override public boolean dispatchTouchEvent(MotionEvent e){if(drawerOpen)resetDrawerTimeout();return super.dispatchTouchEvent(e);}

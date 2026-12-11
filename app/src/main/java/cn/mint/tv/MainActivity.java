@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     boolean pendingDetection=false, pendingForce=false, loadingLists=false;
     boolean consumeSelectUp=false; boolean ready=false;
     JSONObject numbers=new JSONObject();String digits="";final Runnable tuneNumber=this::finishNumber;
-    LinearLayout statsPanel;TextView statsToggle;RateGraph rateGraph;boolean statsDetailed;
+    View statsHost;LinearLayout statsPanel;TextView statsToggle;RateGraph rateGraph;boolean statsDetailed;
     TextView diagnostics;String playbackStatus="请选择频道"; String videoDecoder="未知",audioDecoder="未知"; long telemetryTime,telemetryBytes;
     final java.util.concurrent.atomic.AtomicLong mediaBytes=new java.util.concurrent.atomic.AtomicLong();
     long healthRevision=-1;
@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
         if(revision!=healthRevision){healthRevision=revision;assignNumbers();renderChannels(false);if(drawerOpen)renderChannels(true);}
         if(player!=null)updateDiagnostics();handler.postDelayed(this,1000);
     }};
-    FrameLayout root, videoBox, drawer;
+    FrameLayout root, drawer;PreviewFrame videoBox;
     LinearLayout home;
     ViewGroup previewParent;
     ViewGroup.LayoutParams previewParams;
@@ -135,35 +135,36 @@ public class MainActivity extends Activity {
     }
     TextView searchButton,importButton,settingsButton,sourceButton,favoriteButton,aspectButton;
     void build(){
+        boolean touchLayout=!isTv();
         root=new FrameLayout(this);root.setBackgroundColor(BG);setContentView(root);
-        home=col();home.setPadding(dp(18),dp(16),dp(18),dp(6));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        home=col();home.setPadding(dp(touchLayout?10:18),dp(touchLayout?6:16),dp(touchLayout?10:18),dp(6));root.addView(home,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);add(header,logo,42,42);
-        TextView brand=text("薄荷电视",23,TEXT);brand.setTypeface(null,Typeface.BOLD);add(header,brand,116,46);
-        add(header,text("v"+AppUpdate.version(this),12,MUTED),58,46);
-        networkLabel=text("",12,GREEN);networkLabel.setGravity(Gravity.CENTER);networkLabel.setPadding(dp(8),0,dp(8),0);networkLabel.setMaxLines(2);networkLabel.setFocusable(true);networkLabel.setClickable(true);networkLabel.setOnClickListener(v->networkStatus());header.addView(networkLabel,new LinearLayout.LayoutParams(dp(246),dp(46)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        clock=text("",14,MUTED);add(header,clock,52,42);
-        searchButton=button("搜索",this::searchDialog);add(header,searchButton,66,40);
-        importButton=button("导入",this::importDialog);add(header,importButton,66,40);
-        settingsButton=button("设置",this::settings);add(header,settingsButton,66,40);home.addView(header);
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);add(header,logo,touchLayout?32:42,touchLayout?32:42);
+        TextView brand=text("薄荷电视",touchLayout?19:23,TEXT);brand.setTypeface(null,Typeface.BOLD);add(header,brand,touchLayout?96:116,46);
+        add(header,text("v"+AppUpdate.version(this),12,MUTED),touchLayout?46:58,46);
+        networkLabel=text("",12,GREEN);networkLabel.setGravity(Gravity.CENTER);networkLabel.setPadding(dp(8),0,dp(8),0);networkLabel.setMaxLines(2);networkLabel.setFocusable(true);networkLabel.setClickable(true);networkLabel.setOnClickListener(v->networkStatus());header.addView(networkLabel,new LinearLayout.LayoutParams(dp(touchLayout?Math.min(246,Math.max(100,getResources().getConfiguration().screenWidthDp-440)):246),dp(46)));header.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        clock=text("",14,MUTED);add(header,clock,touchLayout?0:52,42);if(touchLayout)clock.setVisibility(View.GONE);
+        searchButton=button("搜索",this::searchDialog);add(header,searchButton,touchLayout?52:66,40);if(touchLayout){searchButton.setPadding(dp(4),0,dp(4),0);searchButton.setSingleLine(true);}
+        importButton=button("导入",this::importDialog);add(header,importButton,touchLayout?52:66,40);if(touchLayout){importButton.setPadding(dp(4),0,dp(4),0);importButton.setSingleLine(true);}
+        settingsButton=button("设置",this::settings);add(header,settingsButton,touchLayout?52:66,40);if(touchLayout){settingsButton.setPadding(dp(4),0,dp(4),0);settingsButton.setSingleLine(true);}home.addView(header);
         LinearLayout body=row();LinearLayout.LayoutParams bodyParams=new LinearLayout.LayoutParams(-1,0,1);
-        bodyParams.topMargin=dp(12);home.addView(body,bodyParams);
+        bodyParams.topMargin=dp(touchLayout?4:12);home.addView(body,bodyParams);
         LinearLayout rail=col();add(rail,text("频道分类",12,MUTED),-1,28);
         categoryList=list();categoryAdapter=new RowsAdapter();categoryList.setAdapter(categoryAdapter);
         rail.addView(categoryList,new LinearLayout.LayoutParams(-1,0,1));body.addView(rail,new LinearLayout.LayoutParams(dp(104),-1));
-        LinearLayout stations=col();stations.setPadding(dp(10),0,dp(10),0);add(stations,text("选择频道 · 确定直接观看",12,MUTED),-1,28);
+        LinearLayout stations=col();stations.setPadding(dp(10),0,dp(10),0);add(stations,text(touchLayout?"选择频道":"选择频道 · 确定直接观看",12,MUTED),-1,28);
         channelList=list();channelAdapter=new RowsAdapter();channelList.setAdapter(channelAdapter);
         stations.addView(channelList,new LinearLayout.LayoutParams(-1,0,1));body.addView(stations,new LinearLayout.LayoutParams(dp(158),-1));
         FrameLayout preview=new FrameLayout(this);preview.setPadding(dp(10),0,0,0);body.addView(preview,new LinearLayout.LayoutParams(0,-1,1));
-        videoBox=new PreviewFrame(this);videoBox.setBackground(shape(PANEL,0xff263940));videoBox.setFocusable(true);videoBox.setClickable(true);videoBox.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);videoBox.setContentDescription("播放画面，确定进入全屏");videoBox.setOnClickListener(v->{if(!fullscreen&&current!=null)setFullscreen(true);});videoBox.setOnFocusChangeListener((v,focused)->updatePreviewFocus());
-        FrameLayout.LayoutParams videoParams=new FrameLayout.LayoutParams(-1,-1);videoParams.bottomMargin=dp(46);videoParams.topMargin=dp(12);preview.addView(videoBox,videoParams);
+        videoBox=new PreviewFrame(this);videoBox.setBackground(shape(PANEL,0xff263940));videoBox.setFocusable(true);videoBox.setClickable(true);videoBox.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);videoBox.setContentDescription("播放画面，确定进入全屏");videoBox.setOnClickListener(v->{if(current==null)return;if(!fullscreen)setFullscreen(true);else if(drawerOpen)closeDrawer();else openDrawer(false);});videoBox.setOnFocusChangeListener((v,focused)->updatePreviewFocus());
+        FrameLayout.LayoutParams videoParams=new FrameLayout.LayoutParams(-1,-1);videoParams.bottomMargin=dp(touchLayout?64:46);videoParams.topMargin=dp(touchLayout?0:12);FrameLayout videoArea=null;if(touchLayout){videoArea=new FrameLayout(this);preview.addView(videoArea,videoParams);videoArea.addView(videoBox,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));}else preview.addView(videoBox,videoParams);
         video=new TvPlayerView(this);applyAspect();video.setUseController(false);video.setFocusable(false);videoBox.addView(video,new FrameLayout.LayoutParams(-1,-1));
         TextView placeholder=text("▶\n选择频道，按确定开始观看",17,MUTED);placeholder.setGravity(Gravity.CENTER);placeholder.setTag("placeholder");
         videoBox.addView(placeholder,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout details=row();details.setGravity(Gravity.CENTER_VERTICAL);
         title=text("薄荷电视",18,TEXT);title.setTypeface(null,Typeface.BOLD);title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);title.setMaxWidth(dp(110));add(details,title,-2,32);
         state=text("正在播放：未选择频道",14,MUTED);state.setSingleLine(true);state.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams programmeParams=new LinearLayout.LayoutParams(0,dp(32),1);programmeParams.setMargins(dp(10),dp(4),dp(8),dp(4));details.addView(state,programmeParams);
-        LinearLayout controls=row();controls.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);sourceButton=button("线路",this::sources);favoriteButton=button("收藏",this::toggleFavorite);aspectButton=button("画面",this::aspectDialog);add(controls,sourceButton,54,30);add(controls,favoriteButton,54,30);add(controls,aspectButton,54,30);details.addView(controls,new LinearLayout.LayoutParams(-2,-2));FrameLayout.LayoutParams detailsParams=new FrameLayout.LayoutParams(-1,dp(42),Gravity.BOTTOM);detailsParams.bottomMargin=dp(12);preview.addView(details,detailsParams);
+        LinearLayout controls=row();controls.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);sourceButton=button("线路",this::sources);favoriteButton=button("收藏",this::toggleFavorite);aspectButton=button("画面",this::aspectDialog);int controlHeight=touchLayout?Math.max(40,(int)Math.ceil((sourceButton.getPaint().getFontMetrics().bottom-sourceButton.getPaint().getFontMetrics().top)/getResources().getDisplayMetrics().density)+12):30;for(TextView control:new TextView[]{sourceButton,favoriteButton,aspectButton}){if(touchLayout){control.setPadding(dp(8),0,dp(8),0);control.setSingleLine(true);control.setIncludeFontPadding(false);}int controlWidth=touchLayout?Math.max(54,(int)Math.ceil(control.getPaint().measureText(control.getText().toString())/getResources().getDisplayMetrics().density)+16):54;add(controls,control,controlWidth,controlHeight);}details.addView(controls,new LinearLayout.LayoutParams(-2,-2));FrameLayout.LayoutParams detailsParams=new FrameLayout.LayoutParams(-1,dp(touchLayout?controlHeight+8:42),Gravity.BOTTOM);detailsParams.bottomMargin=dp(touchLayout?4:12);preview.addView(details,detailsParams);if(touchLayout){videoParams.bottomMargin=dp(controlHeight+20);videoArea.setLayoutParams(videoParams);}
         hud=text("",15,TEXT);hud.setPadding(dp(18),dp(12),dp(18),dp(12));hud.setBackground(shape(0xe6152229,0xff285746));
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(28),dp(24),dp(28),0);
         root.addView(hud,hp);hud.setVisibility(View.GONE);
@@ -255,7 +256,7 @@ public class MainActivity extends Activity {
         public View getView(int pos,View convert,ViewGroup parent){
             TextView t=convert instanceof TextView?(TextView)convert:text("",15,TEXT);
             t.setText(rows.get(pos));t.setTextSize(translucent?14:15);t.setPadding(dp(translucent?8:12),dp(translucent?5:7),dp(8),dp(translucent?5:7));t.setMinHeight(dp(translucent?40:46));
-            t.setMaxLines(2);t.setEllipsize(TextUtils.TruncateAt.END);t.setBackground(translucent?drawerRowBackground():background(PANEL));if(translucent)t.setShadowLayer(dp(2),0,dp(1),0xff000000);
+            t.setSingleLine(!isTv()&&!rows.get(pos).contains("\n"));t.setMaxLines(!isTv()&&!rows.get(pos).contains("\n")?1:2);t.setEllipsize(TextUtils.TruncateAt.END);t.setBackground(translucent?drawerRowBackground():background(PANEL));if(translucent)t.setShadowLayer(dp(2),0,dp(1),0xff000000);
             t.setLayoutParams(new AbsListView.LayoutParams(-1,dp(translucent?(rows.get(pos).contains("\n")?48:40):(rows.get(pos).contains("\n")?58:46))));
             return t;
         }
@@ -305,16 +306,16 @@ public class MainActivity extends Activity {
         if(focusGroups)drawerGroups.requestFocus();else drawerChannels.requestFocus();resetDrawerTimeout();
         android.util.Log.i("MintTV","DRAWER_OPEN channel="+current.name+" playing="+(player!=null&&player.isPlaying()));
     }
-    void closeDrawer(){handler.removeCallbacks(favoriteHold);handler.removeCallbacks(autoHideDrawer);if(!drawerOpen)return;drawerOpen=false;if(statsPanel!=null)statsPanel.setVisibility(View.GONE);root.removeView(drawer);drawer=null;drawerLogo=null;drawerProgram=null;drawerTitle=null;videoBox.requestFocus();
+    void closeDrawer(){handler.removeCallbacks(favoriteHold);handler.removeCallbacks(autoHideDrawer);if(!drawerOpen)return;drawerOpen=false;if(statsHost!=null)statsHost.setVisibility(View.GONE);root.removeView(drawer);drawer=null;drawerLogo=null;drawerProgram=null;drawerTitle=null;videoBox.requestFocus();
         android.util.Log.i("MintTV","DRAWER_CLOSE channel="+(current==null?"":current.name)+" playing="+(player!=null&&player.isPlaying()));}
     void setFullscreen(boolean yes){
         if(fullscreen==yes)return;closeDrawer();fullscreen=yes;
         if(yes){
             previewParent=(ViewGroup)videoBox.getParent();previewIndex=previewParent.indexOfChild(videoBox);previewParams=videoBox.getLayoutParams();
             previewParent.removeView(videoBox);home.setVisibility(View.GONE);
-            root.addView(videoBox,0,new FrameLayout.LayoutParams(-1,-1));videoBox.setFocusable(true);videoBox.requestFocus();updatePreviewFocus();showHud();
+            videoBox.fullViewport(true);videoBox.setBackgroundColor(android.graphics.Color.BLACK);root.addView(videoBox,0,new FrameLayout.LayoutParams(-1,-1));videoBox.setFocusable(true);videoBox.requestFocus();updatePreviewFocus();showHud();
         }else{
-            root.removeView(videoBox);previewParent.addView(videoBox,previewIndex,previewParams);
+            root.removeView(videoBox);videoBox.fullViewport(false);videoBox.setBackground(shape(PANEL,0xff263940));previewParent.addView(videoBox,previewIndex,previewParams);
             home.setVisibility(View.VISIBLE);videoBox.setFocusable(true);updatePreviewFocus();hud.setVisibility(View.GONE);reloadViews();if(current!=null)focusChannel(current);
         }
     }
@@ -324,8 +325,8 @@ public class MainActivity extends Activity {
         hud.setVisibility(View.VISIBLE);hud.bringToFront();handler.removeCallbacks(hideHud);handler.postDelayed(hideHud,4000);
     }
     void showDiagnostics(){
-        if(statsPanel==null){statsPanel=col();statsPanel.setPadding(dp(10),dp(6),dp(10),dp(6));statsPanel.setBackground(shape(0xe5101c22,0xff345047));diagnostics=text("",12,TEXT);statsPanel.addView(diagnostics,new LinearLayout.LayoutParams(-1,-2));rateGraph=new RateGraph(this);statsPanel.addView(rateGraph,new LinearLayout.LayoutParams(-1,dp(70)));statsToggle=button("详细信息",()->{statsDetailed=!statsDetailed;updateDiagnostics();resetDrawerTimeout();});statsToggle.setPadding(dp(6),0,dp(6),0);statsToggle.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_LEFT){drawerChannels.requestFocus();return true;}return false;});statsPanel.addView(statsToggle,new LinearLayout.LayoutParams(-1,dp(28)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(Math.min(196,getResources().getConfiguration().screenWidthDp/2-30)),-2,Gravity.TOP|Gravity.RIGHT);p.setMargins(0,dp(16),dp(16),0);root.addView(statsPanel,p);}
-        statsDetailed=false;statsPanel.setVisibility(View.VISIBLE);statsPanel.bringToFront();updateDiagnostics();
+        if(statsPanel==null){statsPanel=col();statsPanel.setPadding(dp(10),dp(6),dp(10),dp(6));statsPanel.setBackground(shape(0xe5101c22,0xff345047));diagnostics=text("",12,TEXT);statsPanel.addView(diagnostics,new LinearLayout.LayoutParams(-1,-2));rateGraph=new RateGraph(this);statsPanel.addView(rateGraph,new LinearLayout.LayoutParams(-1,dp(70)));statsToggle=button("详细信息",()->{statsDetailed=!statsDetailed;updateDiagnostics();resetDrawerTimeout();});statsToggle.setPadding(dp(6),0,dp(6),0);statsToggle.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_LEFT){drawerChannels.requestFocus();return true;}return false;});statsPanel.addView(statsToggle,new LinearLayout.LayoutParams(-1,dp(isTv()?28:40)));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(Math.min(196,getResources().getConfiguration().screenWidthDp/2-30)),-2,Gravity.TOP|Gravity.RIGHT);p.setMargins(0,dp(16),dp(16),isTv()?0:dp(16));if(isTv())statsHost=statsPanel;else{ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(statsPanel,new ScrollView.LayoutParams(-1,-2));statsHost=scroll;}root.addView(statsHost,p);}
+        statsDetailed=false;statsHost.setVisibility(View.VISIBLE);statsHost.bringToFront();updateDiagnostics();
     }
     String fmt(Format f){return f==null?"等待轨道信息":(f.sampleMimeType==null?"未知":f.sampleMimeType)+(f.codecs==null?"":" / "+f.codecs);}
     void updateDiagnostics(){
@@ -333,7 +334,7 @@ public class MainActivity extends Activity {
         double rate=(bytes-telemetryBytes)*8.0/Math.max(1,now-telemetryTime)/1000.0;telemetryBytes=bytes;telemetryTime=now;if(rateGraph!=null)rateGraph.add(rate);
         Format v=player==null?null:player.getVideoFormat(),a=player==null?null:player.getAudioFormat();
         String channels=a==null||a.channelCount<0?"声道未知":a.channelCount==1?"单声道":a.channelCount==2?"立体声 2.0":a.channelCount+" 声道";
-        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsPanel.getLayoutParams();int desired=dp(Math.min(statsDetailed?260:196,getResources().getConfiguration().screenWidthDp/2-30));if(statsSize.width!=desired){statsSize.width=desired;statsPanel.setLayoutParams(statsSize);}
+        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsHost.getLayoutParams();int desired=dp(Math.min(statsDetailed?260:196,getResources().getConfiguration().screenWidthDp/2-30));if(statsSize.width!=desired){statsSize.width=desired;statsHost.setLayoutParams(statsSize);}
         rateGraph.setVisibility(statsDetailed?View.VISIBLE:View.GONE);statsToggle.setText(statsDetailed?"收起详细信息":"详细信息");
         if(!statsDetailed){diagnostics.setText((v!=null?v.width+" × "+v.height:"分辨率待获取")+String.format(Locale.CHINA,"\n实时流码率 %.2f Mbps",rate));return;}
         diagnostics.setText(String.format(Locale.CHINA,"实时流码率（下载） %.2f Mbps\n",rate)

@@ -1,14 +1,14 @@
 {
-  "tag_name": "v1.6.8",
+  "tag_name": "v1.6.9",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "mint-tv-1.6.8.apk",
-      "browser_download_url": "https://github.com/microzjs/mint-tv/releases/download/v1.6.8/mint-tv-1.6.8.apk",
-      "size": 1328198,
+      "name": "mint-tv-1.6.9.apk",
+      "browser_download_url": "https://github.com/microzjs/mint-tv/releases/download/v1.6.9/mint-tv-1.6.9.apk",
+      "size": 1329141,
       "state": "uploaded",
-      "digest": "sha256:9675a1101c94446bf505d6996e9712499224fbf083928b430f26e0b937165819"
+      "digest": "sha256:8e561b836a9cfc91c1c2826022e5b085b1a0b2b6c830cfd1aadda25984ab2276"
     }
   ]
 }

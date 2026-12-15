@@ -21,6 +21,7 @@ import org.json.*;
 
 @androidx.media3.common.util.UnstableApi
 public class MainActivity extends Activity {
+    final Replay replay=new Replay(this);
     final int BG=0xff0b1115, PANEL=0xff152229, TEXT=0xffedf5f2, MUTED=0xff8b9da5, GREEN=0xff69edb4;
     final Handler handler=new Handler(Looper.getMainLooper());
     final ExecutorService io=Store.IO;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
     final Runnable telemetryTick=new Runnable(){public void run(){
         long revision=Store.prefs(MainActivity.this).getLong("healthRevision",0);
         if(revision!=healthRevision){healthRevision=revision;assignNumbers();renderChannels(false);if(drawerOpen)renderChannels(true);}
-        if(player!=null)updateDiagnostics();handler.postDelayed(this,1000);
+        if(player!=null){replay.tick();updateDiagnostics();}handler.postDelayed(this,1000);
     }};
     FrameLayout root, drawer;PreviewFrame videoBox;
     LinearLayout home;
@@ -275,8 +276,14 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams panel=new FrameLayout.LayoutParams(dp(width),-1,Gravity.LEFT);
         panel.setMargins(dp(8),dp(8),0,dp(8));root.addView(drawer,panel);
         LinearLayout shell=col();shell.setPadding(dp(8),dp(8),dp(8),dp(6));drawer.addView(shell,new FrameLayout.LayoutParams(-1,-1));
-        add(shell,text("直播选台",17,GREEN),-1,24);
-        add(shell,text("确定换台 · 长按收藏 / 取消",10,MUTED),-1,18);
+        TextView guideShortcut=button("七天回看",replay::dates);
+        if(!isTv()&&replay.enabled()){
+            LinearLayout shortcuts=row();
+            shortcuts.addView(guideShortcut,new LinearLayout.LayoutParams(0,-1,1.4f));
+            shortcuts.addView(button("时移",()->replay.controls(0)),new LinearLayout.LayoutParams(0,-1,1));
+            add(shell,shortcuts,-1,40);
+        }else add(shell,text("直播选台",17,GREEN),-1,24);
+        add(shell,text(isTv()&&Replay.local(this)?"确定换台 · 长按收藏 · 右键回看":"确定换台 · 长按收藏 / 取消",10,MUTED),-1,18);
         LinearLayout lists=row();shell.addView(lists,new LinearLayout.LayoutParams(-1,0,1));
         drawerGroups=list();drawerGroupAdapter=new RowsAdapter(true);drawerGroupAdapter.rows=new ArrayList<>(categories);drawerGroups.setAdapter(drawerGroupAdapter);
         lists.addView(drawerGroups,new LinearLayout.LayoutParams(dp(80),-1));
@@ -295,7 +302,16 @@ public class MainActivity extends Activity {
         drawerGroups.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&k==KeyEvent.KEYCODE_DPAD_RIGHT){drawerChannels.requestFocus();return true;}return false;});
         drawerChannels.setOnKeyListener((v,k,e)->{
             if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_LEFT){drawerGroups.requestFocus();return true;}
-                if(k==KeyEvent.KEYCODE_DPAD_RIGHT){statsToggle.requestFocus();return true;}}return false;
+                if(k==KeyEvent.KEYCODE_DPAD_RIGHT){
+                    int pos=drawerChannels.getSelectedItemPosition();
+                    if(pos>=0&&pos<drawerVisible.size()&&replay.eligible(drawerVisible.get(pos))){
+                        if(e.getRepeatCount()==0)replay.dates();
+                    }else statsToggle.requestFocus();
+                    return true;
+                }
+                if(k==KeyEvent.KEYCODE_DPAD_UP&&drawerChannels.getSelectedItemPosition()==0&&isTv()){
+                    statsToggle.requestFocus();return true;
+                }}return false;
         });
         drawerChannels.setOnItemClickListener((p,v,pos,id)->{
             if(pos<drawerVisible.size()){Playlist.Channel selected=drawerVisible.get(pos);category=drawerCategory;
@@ -321,7 +337,7 @@ public class MainActivity extends Activity {
     }
     void showHud(){
         if(!fullscreen||drawerOpen||current==null)return;
-        hud.setText(current.name+"   ·   线路 "+(sourceIndex+1)+" / "+current.urls.size()+(Store.prefs(this).getString("epgUrl","").isEmpty()?"":"\n"+Epg.summary(this,current.name))+"\n确定 选台  ·  菜单 线路  ·  返回 主页");
+        hud.setText(replay.active()?replay.label():current.name+"   ·   线路 "+(sourceIndex+1)+" / "+current.urls.size()+(Store.prefs(this).getString("epgUrl","").isEmpty()?"":"\n"+Epg.summary(this,current.name))+"\n确定 选台  ·  菜单 线路  ·  返回 主页");
         hud.setVisibility(View.VISIBLE);hud.bringToFront();handler.removeCallbacks(hideHud);handler.postDelayed(hideHud,4000);
     }
     void showDiagnostics(){
@@ -334,7 +350,7 @@ public class MainActivity extends Activity {
         double rate=(bytes-telemetryBytes)*8.0/Math.max(1,now-telemetryTime)/1000.0;telemetryBytes=bytes;telemetryTime=now;if(rateGraph!=null)rateGraph.add(rate);
         Format v=player==null?null:player.getVideoFormat(),a=player==null?null:player.getAudioFormat();
         String channels=a==null||a.channelCount<0?"声道未知":a.channelCount==1?"单声道":a.channelCount==2?"立体声 2.0":a.channelCount+" 声道";
-        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsHost.getLayoutParams();int desired=dp(Math.min(statsDetailed?260:196,getResources().getConfiguration().screenWidthDp/2-30));if(statsSize.width!=desired){statsSize.width=desired;statsHost.setLayoutParams(statsSize);}
+        FrameLayout.LayoutParams statsSize=(FrameLayout.LayoutParams)statsHost.getLayoutParams();int desired=dp(Math.min(statsDetailed?260:196,getResources().getConfiguration().screenWidthDp/2-30));int inset=dp(replay.active()?46:16);if(statsSize.width!=desired||statsSize.topMargin!=inset){statsSize.topMargin=inset;statsSize.width=desired;statsHost.setLayoutParams(statsSize);}
         rateGraph.setVisibility(statsDetailed?View.VISIBLE:View.GONE);statsToggle.setText(statsDetailed?"收起详细信息":"详细信息");
         if(!statsDetailed){diagnostics.setText((v!=null?v.width+" × "+v.height:"分辨率待获取")+String.format(Locale.CHINA,"\n实时流码率 %.2f Mbps",rate));return;}
         diagnostics.setText(String.format(Locale.CHINA,"实时流码率（下载） %.2f Mbps\n",rate)
@@ -358,22 +374,33 @@ public class MainActivity extends Activity {
         });
         video.setPlayer(player);player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true);audioBoost().attach(player.getAudioSessionId());
         player.addListener(new Player.Listener(){
+            public void onTimelineChanged(Timeline timeline,int reason){
+                if(replay.mismatched(timeline)){
+                    int ticket=generation;
+                    handler.post(()->{if(!stopped&&ticket==generation&&replay.mismatched(player.getCurrentTimeline()))advance("回看时间不匹配");});
+                }
+            }
             public void onPlayerError(PlaybackException e){android.util.Log.w("MintTV","source="+sourceIndex+" "+e.getErrorCodeName());advance("线路不可用");}
             public void onRenderedFirstFrame(){rememberPlayback();rendered=true;cancelTimeout();setPlaybackState("正在播放 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());
+                if(replay.active())android.util.Log.i("MintSeek","playing "+replay.label()+" seekable="+player.isCurrentMediaItemSeekable());
                 android.util.Log.i("MintTV","FIRST_FRAME "+current.name+" source="+sourceIndex);}
             public void onIsPlayingChanged(boolean playing){if(playing)audioBoost().attach(player.getAudioSessionId());if(playing&&rendered){cancelTimeout();setPlaybackState("正在播放 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());}}
             public void onPlaybackStateChanged(int s){if(current==null||stopped)return;
                 if(s==Player.STATE_BUFFERING){setPlaybackState("正在连接 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());armTimeout();}
-                if(s==Player.STATE_ENDED)advance("直播已中断");}
+                if(s==Player.STATE_ENDED&&replay.active()){replay.ended();return;}if(s==Player.STATE_ENDED)advance("直播已中断");}
         });
     }
-    void play(Playlist.Channel c){
+    void selectPlaybackChannel(Playlist.Channel c){
         ProbeBudget.pause(8000);digits="";handler.removeCallbacks(tuneNumber);
         current=c;applyAspect();sourceOrder=Health.order(this,c);sourceAttempt=0;sourceIndex=sourceOrder[0];title.setText(c.name);
         View placeholder=videoBox.findViewWithTag("placeholder");if(placeholder!=null)placeholder.setVisibility(View.GONE);
-        Store.prefs(this).edit().putString("last",c.name).apply();updateEpg();if(!stopped)trySource();renderChannels(false);showHud();
+        Store.prefs(this).edit().putString("last",c.name).apply();renderChannels(false);
+    }
+    void play(Playlist.Channel c){
+        selectPlaybackChannel(c);updateEpg();if(!stopped)trySource();showHud();
     }
     void trySource(){
+        replay.reset();updateEpg();
         ProbeBudget.foreground(true);ProbeBudget.pause(8000);cancelTimeout();initPlayer();videoDecoder="等待解码";audioDecoder="等待解码";rendered=false;
         generation++;int g=generation;setPlaybackState("正在连接 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());player.stop();
         String url=current.urls.get(sourceIndex);
@@ -383,11 +410,12 @@ public class MainActivity extends Activity {
     void armTimeout(){cancelTimeout();final int g=generation;timeout=()->{if(g==generation&&!stopped)advance("连接或缓冲超时");};handler.postDelayed(timeout,14000);}
     void cancelTimeout(){if(timeout!=null)handler.removeCallbacks(timeout);timeout=null;}
     void advance(String reason){
+        if(replay.active()&&!stopped){if(replay.retry())return;toast("回看中断，返回直播");replay.live();return;}
         cancelTimeout();if(stopped||current==null)return;
         if(sourceAttempt+1<sourceOrder.length){sourceAttempt++;sourceIndex=sourceOrder[sourceAttempt];trySource();}
         else{generation++;if(player!=null)player.stop();ProbeBudget.foreground(false);setPlaybackState("线路暂不可用 · 按重试恢复");toast(reason+"，已尝试全部 "+current.urls.size()+" 条线路");}
     }
-    void rememberPlayback(){
+    void rememberPlayback(){if(replay.active())return;
         if(current==null||player==null)return;Format format=player.getVideoFormat();if(format==null)return;
         String epoch=Store.prefs(this).getString("healthEpoch","");Playlist.Channel channel=current;String address=current.urls.get(sourceIndex);int width=format.width,height=format.height;
         io.execute(()->Health.played(this,epoch,channel,address,width,height));
@@ -420,15 +448,25 @@ public class MainActivity extends Activity {
     }
     void assignNumbers(){numbers=new JSONObject();int n=0;for(Playlist.Channel c:channels)if(!Health.hidden(this,c))try{numbers.put(Playlist.key(c.name),++n);}catch(Exception ignored){}if(networkLabel!=null)updateNetworkLabel();}
     android.graphics.drawable.Drawable drawerRowBackground(){StateListDrawable d=new StateListDrawable();d.addState(new int[]{android.R.attr.state_pressed},shape(0xd0285746,GREEN));d.addState(new int[]{android.R.attr.state_focused},shape(0xc0285746,GREEN));d.addState(new int[]{android.R.attr.state_selected},shape(0xb0285746,GREEN));d.addState(new int[]{},shape(0x50152229,0x50608072));return d;}
-    void updateDrawerInfo(){if(!drawerOpen||current==null||drawerProgram==null)return;drawerTitle.setText("正在观看 · "+current.name);drawerProgram.setText(Store.prefs(this).getString("epgUrl","").isEmpty()?"节目单已关闭":Epg.summary(this,current.name));String url=current.logo;if(url.isEmpty())url=Epg.logo(this,current.name);if(url.isEmpty()&&Store.prefs(this).getBoolean("defaultLogos",true))url="https://raw.githubusercontent.com/sparkssssssssss/epg/main/logo/"+Uri.encode(ChannelNames.key(current.name))+".png";logos.show(drawerLogo,url);}
+    void updateDrawerInfo(){if(!drawerOpen||current==null||drawerProgram==null)return;drawerTitle.setText("正在观看 · "+current.name);drawerProgram.setText(replay.active()?replay.label():Store.prefs(this).getString("epgUrl","").isEmpty()?"节目单已关闭":Epg.summary(this,current.name));String url=current.logo;if(url.isEmpty())url=Epg.logo(this,current.name);if(url.isEmpty()&&Store.prefs(this).getBoolean("defaultLogos",true))url="https://raw.githubusercontent.com/sparkssssssssss/epg/main/logo/"+Uri.encode(ChannelNames.key(current.name))+".png";logos.show(drawerLogo,url);}
     void applyAspect(){if(video!=null)video.presentation(current==null?0:ChannelAspect.mode(Store.prefs(this).getString("channelAspects","{}"),current.name));}
     void aspectDialog(){if(current==null){toast("请先选择频道");return;}new AlertDialog.Builder(this).setTitle(current.name+" · 画面比例").setSingleChoiceItems(new String[]{"自动 · 按信号比例","强制 16:9 · 修正画面被压窄","强制 4:3 · 保持经典画幅","等比放大填满 · 裁切边缘","拉伸铺满 · 随屏幕比例"},ChannelAspect.mode(Store.prefs(this).getString("channelAspects","{}"),current.name),(d,i)->{try{JSONObject modes=new JSONObject(Store.prefs(this).getString("channelAspects","{}"));modes.put(Playlist.key(current.name),i);Store.prefs(this).edit().putString("channelAspects",modes.toString()).apply();applyAspect();}catch(Exception ignored){}d.dismiss();}).setNegativeButton("返回",null).show();}
     void updateEpg(){updateDrawerInfo();updatePlaybackSummary();}
     void setPlaybackState(String value){playbackStatus=value;updatePlaybackSummary();}
-    void updatePlaybackSummary(){if(state==null)return;String programme=current==null?"未选择频道":Store.prefs(this).getString("epgUrl","").isEmpty()?"节目单已关闭":Epg.summary(this,current.name).split("\\n",2)[0];if(programme.startsWith("正在播："))programme=programme.substring(4);state.setText("正在播放："+programme);}
+    void updatePlaybackSummary(){if(state==null)return;if(replay.active()){state.setText(replay.label());return;}String programme=current==null?"未选择频道":Store.prefs(this).getString("epgUrl","").isEmpty()?"节目单已关闭":Epg.summary(this,current.name).split("\\n",2)[0];if(programme.startsWith("正在播："))programme=programme.substring(4);state.setText("正在播放："+programme);}
 
     void finishNumber(){if(digits.isEmpty())return;if(!hasWindowFocus()){digits="";hideHud.run();return;}int n=Integer.parseInt(digits);digits="";for(Playlist.Channel c:channels)if(numbers.optInt(Playlist.key(c.name))==n){if(Health.hidden(this,c)){toast("该频道已隐藏，请在设置中重检");hideHud.run();return;}closeDrawer();play(c);setFullscreen(true);return;}hideHud.run();toast("没有该编号的频道");}
     @Override public boolean dispatchTouchEvent(MotionEvent e){if(drawerOpen)resetDrawerTimeout();return super.dispatchTouchEvent(e);}
+    boolean okHeld,detailsOpened;
+    final Runnable openHeldDetails=()->{
+        if(!okHeld||!fullscreen||drawerOpen||stopped)return;
+        detailsOpened=true;
+        openDrawer(false);
+        if(drawerOpen){
+            statsDetailed=true;updateDiagnostics();statsToggle.requestFocus();resetDrawerTimeout();
+        }
+    };
+    void cancelOk(){okHeld=false;handler.removeCallbacks(openHeldDetails);}
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(drawerOpen)resetDrawerTimeout();
         int digit=e.getKeyCode()-KeyEvent.KEYCODE_0;if(e.getKeyCode()>=KeyEvent.KEYCODE_NUMPAD_0&&e.getKeyCode()<=KeyEvent.KEYCODE_NUMPAD_9)digit=e.getKeyCode()-KeyEvent.KEYCODE_NUMPAD_0;
@@ -440,12 +478,30 @@ public class MainActivity extends Activity {
             if(e.getAction()==KeyEvent.ACTION_UP)consumeSelectUp=false;
             return true;
         }
+        if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER){
+            if(okHeld){
+                if(e.getAction()==KeyEvent.ACTION_UP){
+                    cancelOk();
+                    if(!detailsOpened&&!e.isCanceled()&&fullscreen&&!drawerOpen)openDrawer(false);
+                }
+                return true;
+            }
+        }
+        if(fullscreen&&!drawerOpen&&e.getAction()==KeyEvent.ACTION_UP&&replay.seekKey(e))return true;
         if(drawerConfirm(e))return true;
         if(e.getAction()==KeyEvent.ACTION_DOWN){int k=e.getKeyCode();
+            if(k==KeyEvent.KEYCODE_GUIDE&&fullscreen&&Replay.local(this)){if(e.getRepeatCount()==0)replay.dates();return true;}
             if(k==KeyEvent.KEYCODE_MENU){sources();return true;}
             if(!drawerOpen&&(k==KeyEvent.KEYCODE_CHANNEL_UP||k==KeyEvent.KEYCODE_CHANNEL_DOWN)){channelStep(k==KeyEvent.KEYCODE_CHANNEL_UP?1:-1);return true;}
             if(fullscreen&&!drawerOpen){
-                if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){consumeSelectUp=true;openDrawer(false);return true;}
+                if(replay.enabled()){
+                    if(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT){return replay.seekKey(e);}
+                    if(k==KeyEvent.KEYCODE_DPAD_DOWN&&replay.showingSeek()){replay.controls(0);return true;}
+                    if(k==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){if(e.getRepeatCount()==0)replay.pause();return true;}
+                }
+                if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){if(e.getRepeatCount()==0){
+                    okHeld=true;detailsOpened=false;handler.postDelayed(openHeldDetails,ViewConfiguration.getLongPressTimeout());
+                }return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_LEFT){openDrawer(true);return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_RIGHT){sources();return true;}
                 if(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN){channelStep(k==KeyEvent.KEYCODE_DPAD_UP?1:-1);return true;}
@@ -547,17 +603,17 @@ public class MainActivity extends Activity {
     }
     void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
     @Override protected void onResume(){super.onResume();setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);if(ready)refresh(false,true);}
-    @Override protected void onPause(){setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);super.onPause();}
+    @Override protected void onPause(){cancelOk();replay.cancelControls();setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);super.onPause();}
     @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);}
     @Override protected void onStart(){super.onStart();stopped=false;if(current!=null&&player==null)trySource();}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=TRIM_MEMORY_RUNNING_LOW)ProbeBudget.pause(60000);}
-    @Override protected void onStop(){
+    @Override protected void onStop(){replay.reset();
         if(lanImport!=null){lanImport.close();lanImport=null;}handler.removeCallbacks(autoHideDrawer);if(drawerOpen)closeDrawer();stopped=true;heldChannel=null;heldFavorite=false;handler.removeCallbacks(favoriteHold);digits="";handler.removeCallbacks(tuneNumber);generation++;cancelTimeout();
         if(audioBoost!=null)audioBoost.close();
         if(player!=null){video.setPlayer(null);player.release();player=null;}
         ProbeBudget.foreground(false);if(ready)io.execute(()->Health.queueUncertain(this));super.onStop();
     }
-    @Override protected void onDestroy(){
+    @Override protected void onDestroy(){replay.destroy();
         if(networkCallback!=null)try{connectivity.unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}
         if(audioBoost!=null)audioBoost.close();if(updater!=null)updater.close();if(logos!=null)logos.close();if(lanImport!=null)lanImport.close();handler.removeCallbacksAndMessages(null);super.onDestroy();
     }

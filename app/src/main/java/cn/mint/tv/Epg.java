@@ -20,8 +20,7 @@ public final class Epg {
  static final String MIRROR="https://cdn.jsdelivr.net/gh/kuke31/xmlgz@main/all.xml.gz";
  static String effective(Context c){
   String url=Store.prefs(c).getString("epgUrl","");
-  NetworkProfile profile=Store.activeProfile(c);
-  return DEFAULT_URL.equals(url)&&profile!=null&&"fujian/mobile".equals(profile.key())?WEEK:url;
+  return DEFAULT_URL.equals(url)&&Archive.hasEligible(Store.channels(c))?WEEK:url;
  }
  public static void refresh(Context c,boolean force){
   String url=effective(c);
@@ -31,8 +30,7 @@ public final class Epg {
   List<Playlist.Channel> channels=Store.channels(c);
   if(channels.isEmpty())return;
   prefs.edit().putString("guideSource",url).putBoolean("guideOk",false).putLong("epgAttempt",now).apply();
-  NetworkProfile profile=Store.activeProfile(c);
-  boolean local=profile!=null&&"fujian/mobile".equals(profile.key());
+  boolean local=Archive.hasEligible(channels);
   for(String address:WEEK.equals(url)?new String[]{WEEK,MIRROR,"https://raw.githubusercontent.com/CCSH/IPTV/refs/heads/main/e.xml.gz"}:new String[]{url}){
    try{
     List<Object[]> rows=local?new ArrayList<>():null;

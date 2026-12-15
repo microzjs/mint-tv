@@ -78,12 +78,11 @@ final class Replay {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     Replay(MainActivity a){this.a=a;}
     static boolean local(android.content.Context c){
-        NetworkProfile p=Store.activeProfile(c);
-        return p!=null&&"fujian/mobile".equals(p.key());
+        return Archive.hasEligible(Store.channels(c));
     }
     boolean enabled(){return eligible(a.current);}
     boolean eligible(Playlist.Channel channel){
-        if(channel==null||!local(a))return false;
+        if(channel==null)return false;
         for(String url:channel.urls)if(Archive.eligible(url))return true;
         return false;
     }

@@ -4,10 +4,11 @@ import static org.junit.Assert.*;
 import java.util.*;
 import java.io.*;
 public class ArchiveTest {
-    String line="http://ott.fj.chinamobile.com/PLTV/88888888/224/123/index.m3u8";
+    String line="http://ott.gd.chinamobile.com/PLTV/88888888/224/123/index.m3u8";
     @Test public void scope(){
         assertTrue(Archive.eligible(line));
-        assertFalse(Archive.eligible(line.replace("fj.","gd.")));
+        assertTrue(Archive.eligible("http://203.0.113.10/PLTV/88888888/224/123/index.m3u8"));
+        assertFalse(Archive.eligible("http://example.org/PLTV/88888888/224/123/index.m3u8"));
         assertFalse(Archive.eligible(line+"?secret=x"));
         assertFalse(Archive.eligible(line.replace(".com/",".com.example.org/")));
     }

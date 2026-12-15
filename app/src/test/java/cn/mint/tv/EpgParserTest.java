@@ -20,10 +20,10 @@ public class EpgParserTest {
  @Test public void ignoresLocalFileLogo()throws Exception{JSONObject out=parse("<channel id='id'><display-name>A</display-name><icon src='file:///secret'/></channel>"+program("id","120000","130000","show"),Collections.emptyMap(),Collections.singleton("A"));assertFalse(out.getJSONObject("A").has("logo"));}
 
  @Test public void weekIncludesHistoricalTitlesForLocalChannel()throws Exception{
-  StringBuilder xml=new StringBuilder("<tv><channel id='42'><display-name>福建文旅体育</display-name></channel>");
+  StringBuilder xml=new StringBuilder("<tv><channel id='42'><display-name>示例文旅体育</display-name></channel>");
   for(int day=17;day<=23;day++)xml.append("<programme channel='42' start='202611"+day+"120000 +0800' stop='202611"+day+"130000 +0800'><title>午间节目</title></programme>");
   List<Object[]> history=new ArrayList<>();
-  EpgParser.parse(new ByteArrayInputStream(xml.append("</tv>").toString().getBytes(StandardCharsets.UTF_8)),Collections.emptyMap(),Collections.singleton("福建文旅·体育"),now,history);
-  assertEquals(7,history.size());assertEquals("福建文旅·体育",history.get(0)[0]);assertEquals("午间节目",history.get(0)[3]);
+  EpgParser.parse(new ByteArrayInputStream(xml.append("</tv>").toString().getBytes(StandardCharsets.UTF_8)),Collections.emptyMap(),Collections.singleton("示例文旅·体育"),now,history);
+  assertEquals(7,history.size());assertEquals("示例文旅·体育",history.get(0)[0]);assertEquals("午间节目",history.get(0)[3]);
  }
 }

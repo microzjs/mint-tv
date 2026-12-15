@@ -13,7 +13,12 @@ final class Archive {
         return f.format(new Date(ms));
     }
     static boolean eligible(String url){
-        return url.matches("http://(183[.]251[.]61[.]207|ott[.]fj[.]chinamobile[.]com)/PLTV/88888888/224/[0-9]+/index[.]m3u8");
+        return url!=null&&url.matches("http://([0-9]{1,3}(?:[.][0-9]{1,3}){3}|ott[.][a-z]{2}[.]chinamobile[.]com)/PLTV/88888888/224/[0-9]+/index[.]m3u8");
+    }
+    static boolean hasEligible(List<Playlist.Channel> channels){
+        if(channels==null)return false;
+        for(Playlist.Channel c:channels)for(String url:c.urls)if(eligible(url))return true;
+        return false;
     }
     static String url(String live,long start,long end){
         if(!eligible(live)||end<=start)throw new IllegalArgumentException();

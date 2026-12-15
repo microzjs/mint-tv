@@ -12,7 +12,7 @@ public class BackupDataTest {
 
  @Test(expected=IllegalArgumentException.class) public void rejectsDuplicateChannelNumbers()throws Exception{BackupData.validate(file(new JSONObject().put("channelNumbers","{\"a\":1,\"b\":1}")));}
 
- @Test(expected=IllegalArgumentException.class) public void rejectsInvalidProvince()throws Exception{BackupData.validate(file(new JSONObject().put("province","../fujian").put("carrier","mobile")));}
+ @Test(expected=IllegalArgumentException.class) public void rejectsInvalidProvince()throws Exception{BackupData.validate(file(new JSONObject().put("province","../guangdong").put("carrier","mobile")));}
 
  @Test(expected=IllegalArgumentException.class) public void rejectsNonHttpEpg()throws Exception{BackupData.validate(file(new JSONObject().put("epgUrl","file:///secret")));}
 
@@ -22,7 +22,7 @@ public class BackupDataTest {
 
  @Test public void acceptsEmptyNewInstallationBackup()throws Exception{assertTrue(BackupData.validate(file(new JSONObject())).isEmpty());}
 
- @Test public void sameDeviceSameListsKeepLocalScanCache()throws Exception{Map<String,Object> state=new HashMap<>();state.put("base","A,http://a/live");state.put("province","fujian");state.put("carrier","mobile");state.put("healthDone",true);state.put("healthResults","local-verdict");state.put("epgData","stale");Map<String,Object> replacement=BackupData.validate(BackupData.export(state).toString());Map<String,Object> next=BackupData.restored(state,replacement);assertEquals(true,next.get("healthDone"));assertEquals("local-verdict",next.get("healthResults"));assertFalse(next.containsKey("epgData"));}
+ @Test public void sameDeviceSameListsKeepLocalScanCache()throws Exception{Map<String,Object> state=new HashMap<>();state.put("base","A,http://a/live");state.put("province","guangdong");state.put("carrier","mobile");state.put("healthDone",true);state.put("healthResults","local-verdict");state.put("epgData","stale");Map<String,Object> replacement=BackupData.validate(BackupData.export(state).toString());Map<String,Object> next=BackupData.restored(state,replacement);assertEquals(true,next.get("healthDone"));assertEquals("local-verdict",next.get("healthResults"));assertFalse(next.containsKey("epgData"));}
 
  @Test public void changedListsInvalidateLocalScanCache(){Map<String,Object> state=new HashMap<>();state.put("base","old");state.put("healthDone",true);Map<String,Object> replacement=new HashMap<>();replacement.put("base","new");assertFalse(BackupData.restored(state,replacement).containsKey("healthDone"));}
 

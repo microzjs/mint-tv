@@ -405,7 +405,7 @@ public class MainActivity extends Activity {
         generation++;int g=generation;setPlaybackState("正在连接 · 线路 "+(sourceIndex+1)+" / "+current.urls.size());player.stop();
         String url=current.urls.get(sourceIndex);
         if(url.startsWith("rtp://")||url.startsWith("rtsp://")){handler.post(()->{if(g==generation)advance("请导入 HTTP/HTTPS 直播源");});return;}
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));player.prepare();player.play();armTimeout();
+        player.setMediaItem(StreamItem.from(url));player.prepare();player.play();armTimeout();
     }
     void armTimeout(){cancelTimeout();final int g=generation;timeout=()->{if(g==generation&&!stopped)advance("连接或缓冲超时");};handler.postDelayed(timeout,14000);}
     void cancelTimeout(){if(timeout!=null)handler.removeCallbacks(timeout);timeout=null;}

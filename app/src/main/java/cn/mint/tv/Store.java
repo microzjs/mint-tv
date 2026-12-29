@@ -24,13 +24,14 @@ public final class Store {
   }throw new IOException("重定向次数过多");
  }
  public static synchronized JSONArray imports(Context c){try{return new JSONArray(prefs(c).getString("imports","[]"));}catch(Exception e){return new JSONArray();}}
- private static String cachedBase,cachedImports; private static List<Playlist.Channel> cachedChannels;
+ private static String cachedBase,cachedImports,cachedHK; private static List<Playlist.Channel> cachedChannels;
  public static synchronized List<Playlist.Channel> channels(Context c){
   String baseKey=prefs(c).getString("base",""),importKey=prefs(c).getString("imports","[]");
-  if(cachedChannels!=null&&baseKey==cachedBase&&importKey==cachedImports)return new ArrayList<>(cachedChannels);
+  String hk=prefs(c).getString("hkList","");
+  if(hk==cachedHK&&cachedChannels!=null&&baseKey==cachedBase&&importKey==cachedImports)return new ArrayList<>(cachedChannels);
   String base=prefs(c).getString("base","");
   List<Playlist.Channel> all=Playlist.parse(base);JSONArray a=imports(c);
-  for(int i=0;i<a.length();i++)all=Playlist.merge(all,Playlist.parse(a.optJSONObject(i).optString("text")));cachedBase=baseKey;cachedImports=importKey;cachedChannels=all;return new ArrayList<>(all);
+  for(int i=0;i<a.length();i++)all=Playlist.merge(all,Playlist.parse(a.optJSONObject(i).optString("text")));all=HongKong.append(all,hk);cachedHK=hk;cachedBase=baseKey;cachedImports=importKey;cachedChannels=all;return new ArrayList<>(all);
  }
  public static synchronized void add(Context c,String title,String url,String text)throws Exception{
   if(Playlist.parse(text).isEmpty())throw new IOException("未找到有效频道，请选择 M3U 或 TXT 列表");
@@ -68,6 +69,7 @@ public final class Store {
    geoNote=prefs(c).getString("geoStatus","");
   }
   boolean profileChanged=desired!=null&&(active==null||!active.sameNetwork(desired));
+  boolean upgrade=prefs(c).getLong("lastMatchedVersionCode",-1)<BuildConfig.VERSION_CODE;
   boolean due=forceLists||now-prefs(c).getLong("baseTime",0)>24*3600000L;
   boolean needBase=desired!=null&&(profileChanged||due||!prefs(c).contains("province"));
   int imported=0,importFailed=0;boolean baseSuccess=false;int ok=0,fail=0;boolean changed=false,swapped=false;String reason="";
@@ -80,12 +82,31 @@ public final class Store {
   if(due){JSONArray a=imports(c);for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);String url=o.optString("url");if(url.isEmpty())continue;
    try{String t=fetch(url);if(Playlist.parse(t).isEmpty())throw new IOException("列表为空");synchronized(Store.class){JSONArray latest=imports(c);for(int j=0;j<latest.length();j++)if(latest.optJSONObject(j).optString("url").equals(url))latest.optJSONObject(j).put("text",t).put("updateError","");prefs(c).edit().putString("imports",latest.toString()).apply();}ok++;imported++;changed=true;}catch(Exception e){fail++;importFailed++;synchronized(Store.class){JSONArray latest=imports(c);for(int j=0;j<latest.length();j++)if(latest.optJSONObject(j).optString("url").equals(url))try{latest.optJSONObject(j).put("updateError","更新失败，保留原频道；请检查订阅地址或服务是否仍可访问");}catch(Exception ignored){}prefs(c).edit().putString("imports",latest.toString()).apply();}}
   }}
+  String hkNote="";
+  if(forceLists||upgrade||now-prefs(c).getLong("hkTime",0)>=86400000L){
+   try{
+    String hk=HongKong.filter(fetch(HongKong.SOURCE,6000,10000));
+    List<Playlist.Channel> parsed=Playlist.parse(hk);
+    if(parsed.isEmpty())throw new IOException();
+    String old=prefs(c).getString("hkList","");
+    if(!old.equals(hk)){
+     prefs(c).edit().putString("hkList",hk).apply();
+     changed=true;
+    }
+    prefs(c).edit().putLong("hkTime",now).apply();
+    android.util.Log.i("MintTV","HK_CHANNELS "+parsed.size());
+   }catch(Exception e){hkNote=" · 台港澳更新失败，保留原列表";}
+  }
+  if(upgrade&&activeProfile(c)!=null){
+   Health.ensure(c,false);
+   prefs(c).edit().putLong("lastMatchedVersionCode",BuildConfig.VERSION_CODE).apply();
+  }
   String result=RefreshStatus.summary(needBase,baseSuccess,profileLabel(c),imported,importFailed);
   if(desired==null)result="尚未识别省份与运营商，未下载频道；可手动选择地区或导入直播源";
   if(!needBase)android.util.Log.i("MintTV","NETWORK_RETAIN "+(active==null?"none":active.key()));
   if(!geoNote.isEmpty())result+="\n"+geoNote;
-  prefs(c).edit().putLong("attempt",now).putString("result",result).apply();
-  return new RefreshResult(result,changed,swapped);
+  prefs(c).edit().putLong("attempt",now).putString("result",result+hkNote).apply();
+  return new RefreshResult(result+hkNote,changed,swapped);
  }
  public static void schedule(Context c){
   JobScheduler s=c.getSystemService(JobScheduler.class);

@@ -46,7 +46,7 @@ public final class LocalState implements SharedPreferences {
 
  }
 
- static String bucket(String k){if(k.equals("base")||k.equals("imports"))return "lists";if(k.equals("healthTasks"))return "scan-tasks";if(k.equals("healthResults"))return "scan-results";if(k.startsWith("health"))return "scan-progress";if(k.equals("epgData"))return "epg";return "settings";}
+ static String bucket(String k){if(k.equals("hkList")||k.equals("base")||k.equals("imports"))return "lists";if(k.equals("healthTasks"))return "scan-tasks";if(k.equals("healthResults"))return "scan-results";if(k.startsWith("health"))return "scan-progress";if(k.equals("epgData"))return "epg";return "settings";}
 
  private synchronized void queue(){if(queued)return;queued=true;writer.schedule(()->{synchronized(this){queued=false;}persist();},60,TimeUnit.MILLISECONDS);}
 

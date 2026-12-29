@@ -2,7 +2,8 @@ plugins { id 'com.android.application' }
 android {
  namespace 'cn.mint.tv'
  compileSdk 34
- defaultConfig { applicationId 'cn.mint.tv'; minSdk 23; targetSdk 34; versionCode 25; versionName '1.7.5' }
+ buildFeatures { buildConfig true }
+ defaultConfig { applicationId 'cn.mint.tv'; minSdk 23; targetSdk 34; versionCode 31; versionName '1.7.11' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  def keyPath = System.getenv('MINT_KEYSTORE')
  def keyStorePassword = System.getenv('MINT_STORE_PASSWORD')
